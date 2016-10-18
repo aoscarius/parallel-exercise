@@ -1,0 +1,38 @@
+--- sommareduce.c	2015-11-28 19:36:22.743184000 +0100
++++ sommareduce.c	2015-12-01 00:09:23.614133045 +0100
+@@ -40,7 +40,7 @@
+ 	int p_sum, result=0;
+ 
+ 	#ifdef TIMETEST
+-	double t_start, t_total;
++	double t_start, t_total, t_max;
+ 	#endif
+ 
+     MPI_Init(&argc,&argv);
+@@ -71,7 +71,7 @@
+ 	MPI_Barrier(MPI_COMM_WORLD);
+ 
+ 	#ifdef TIMETEST
+-	t_start = MPI_Wtime();		
++	t_start = MPI_Wtime();
+ 	#endif
+ 
+ 	// ==================== Calcolo delle somme parziali =====================
+@@ -88,14 +88,15 @@
+ 	MPI_Barrier(MPI_COMM_WORLD);
+ 
+ 	#ifdef TIMETEST
+-	t_total = MPI_Wtime()-t_start;		
++	t_total = MPI_Wtime()-t_start;
++	MPI_Reduce(&t_total, &t_max, 1, MPI_DOUBLE, MPI_MAX, 0, MPI_COMM_WORLD);		
+ 	#endif
+ 
+ 	if (myrank==0) {
+ 		#ifndef TIMETEST
+ 		printf("\nIo sono il processo %d e ho ricevuto la somma: %d\n", myrank, result);
+ 		#else
+-		printf("L'algoritmo ha sommato %d numeri su %d proc. in %.0f us\n", DIM, nprocs, (1.e+06*t_total)); // Tempo in microsecondi
++		printf("L'algoritmo ha sommato %d numeri su %d proc. in %.0f us\n", DIM, nprocs, (1.e+06*t_max)); // Tempo in microsecondi
+ 		#endif
+ 
+ 		free(svect);

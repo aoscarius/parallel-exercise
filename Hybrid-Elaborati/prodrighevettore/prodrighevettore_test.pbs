@@ -1,0 +1,105 @@
+#!/bin/bash
+
+#/*******************************************
+#* Author: Oscar Castello
+#********************************************/
+
+##########################
+#                        #
+#   The PBS directives   #
+#                        #
+##########################
+#PBS -q studenti
+#PBS -l nodes=4:ppn=8
+#PBS -N prodrighevettore
+#PBS -o t_prodrighevettore.out
+#PBS -e t_prodrighevettore.err
+
+##########################################
+#                                        #
+#   Auxiliary bash script variable       #
+#                                        #
+##########################################
+CURFOLDER=prodrighevettore
+CURFNAME=prodrighevettore
+
+N=(1000 2000 4000 6000 8000 10000)
+M=(500 1000 2000 3000 4000 5000)
+
+#Best Solution
+#Nodes: 1 1 1 1 1 2 4
+ PROCS=(1 2 4 6 8 2 4)
+   PPN=(1 2 4 6 8 1 1)
+THREAD=(1 1 1 1 1 8 8)
+
+#Nodes: 1 1 1 1 1 2 4
+# PROCS=(1 2 4 6 8 2 8)
+#   PPN=(1 2 4 6 8 1 2)
+#THREAD=(1 1 1 1 1 8 4)
+
+#Nodes: 1 1 1 1 1 2 4
+# PROCS=(1 2 4 6 1 2 4)
+#   PPN=(1 2 4 6 1 1 1)
+#THREAD=(1 1 1 1 8 8 8)
+
+#Nodes: 1 1 1 1 1 2 4
+# PROCS=(1 1 2 2 1 2 4)
+#   PPN=(1 1 2 2 1 1 1)
+#THREAD=(1 2 2 3 8 8 8)
+
+#Nodes: 1 1 1 1 1 2 4
+# PROCS=(1 1 2 2 2 4 8)
+#   PPN=(1 1 2 2 2 2 2)
+#THREAD=(1 2 2 3 4 4 4)
+
+#Nodes: 1 1 1 1 1 2 4
+# PROCS=(1 1 2 2 4 8 16)
+#   PPN=(1 1 2 2 4 4 4)
+#THREAD=(1 2 2 3 2 2 2)
+
+##########################################
+#                                        #
+#   Output some useful job information.  #
+#                                        #
+##########################################
+
+NCPU=`wc -l < $PBS_NODEFILE`
+echo ------------------------------------------------------
+echo 'This job is allocated on '${NCPU}' cpu(s)'
+echo 'Job is running on node(s): '
+cat $PBS_NODEFILE
+echo
+
+PBS_O_WORKDIR=$PBS_O_HOME/$CURFOLDER
+echo ------------------------------------------------------
+echo PBS: qsub is running on $PBS_O_HOST
+echo PBS: originating queue is $PBS_O_QUEUE
+echo PBS: executing queue is $PBS_QUEUE
+echo PBS: working directory is $PBS_O_WORKDIR
+echo PBS: execution mode is $PBS_ENVIRONMENT
+echo PBS: job identifier is $PBS_JOBID
+echo PBS: job name is $PBS_JOBNAME
+echo PBS: node file is $PBS_NODEFILE
+echo PBS: current home directory is $PBS_O_HOME
+echo PBS: PATH = $PBS_O_PATH
+echo ------------------------------------------------------
+echo
+
+export PSC_OMP_AFFINITY=TRUE
+
+echo "Eseguo il test di efficienza sull'algoritmo: $CURFNAME.c" 
+
+STARTTIME=$(date +%s)
+for (( i=0; i<${#N[@]}; i++ ))
+do
+	/usr/lib64/openmpi/1.4-gcc/bin/mpicc -fopenmp -lgomp -o $PBS_O_WORKDIR/$CURFNAME -D N=${N[i]} -D M=${M[i]} -D TIMETEST $PBS_O_WORKDIR/$CURFNAME.c
+	for (( j=0; j<${#PROCS[@]}; j++ ))
+	do
+		export OMP_NUM_THREADS=${THREAD[j]}
+		/usr/lib64/openmpi/1.4-gcc/bin/mpiexec -machinefile $PBS_NODEFILE -np ${PROCS[j]} -npernode ${PPN[j]} $PBS_O_WORKDIR/$CURFNAME
+	done
+done
+ENDTIME=$(date +%s)
+
+echo "Testing eseguito in $(expr $ENDTIME - $STARTTIME) secondi."
+echo

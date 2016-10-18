@@ -1,0 +1,37 @@
+#!/bin/bash
+
+#/*******************************************
+#* Author: Oscar Castello
+#********************************************/
+
+##########################################
+#                                        #
+#   Auxiliary bash script variable       #
+#                                        #
+##########################################
+CURFNAME=sommacpu
+
+N=(1000 5000 10000 100000 500000 1000000)
+
+##########################################
+#                                        #
+#   Output some useful job information.  #
+#                                        #
+##########################################
+
+if [[ -e $CURFNAME ]]; then rm $CURFNAME; fi
+if [[ -e t_$CURFNAME.err ]]; then rm t_$CURFNAME.err; fi
+if [[ -e t_$CURFNAME.out ]]; then rm t_$CURFNAME.out; fi
+
+echo "Eseguo il test di efficienza sull'algoritmo: $CURFNAME.c" 
+
+STARTTIME=$(date +%s)
+gcc -o $CURFNAME -D TIMETEST $CURFNAME.c &>> t_$CURFNAME.err
+for Ni in ${N[@]}
+do
+	./$CURFNAME $Ni &>> t_$CURFNAME.out
+done
+ENDTIME=$(date +%s)
+
+echo "Testing eseguito in $(expr $ENDTIME - $STARTTIME) secondi."
+echo

@@ -1,0 +1,42 @@
+#!/bin/bash
+
+#/*******************************************
+#* Author: Oscar Castello
+#********************************************/
+
+##########################################
+#                                        #
+#   Auxiliary bash script variable       #
+#                                        #
+##########################################
+CURFNAME=prodcolsvettore
+
+N=(500 1000 2000 3000 4000 5000)
+M=(1000 2000 4000 6000 8000 10000)
+CPU=(1 2 4 6 8 16 32)
+
+##########################################
+#                                        #
+#   Output some useful job information.  #
+#                                        #
+##########################################
+
+if [[ -e $CURFNAME ]]; then rm $CURFNAME; fi
+if [[ -e t_$CURFNAME.err ]]; then rm t_$CURFNAME.err; fi
+if [[ -e t_$CURFNAME.out ]]; then rm t_$CURFNAME.out; fi
+
+echo "Eseguo il test di efficienza sull'algoritmo: $CURFNAME.c" 
+
+STARTTIME=$(date +%s)
+for (( i=0; i<${#N[@]}; i++ ))
+do
+	mpicc -o $CURFNAME -D N=${N[i]} -D M=${M[i]} -D TIMETEST $CURFNAME.c &>> t_$CURFNAME.err
+	for CPUi in ${CPU[@]}
+	do
+		mpiexec -n $CPUi ./$CURFNAME &>> t_$CURFNAME.out
+	done
+done
+ENDTIME=$(date +%s)
+
+echo "Testing eseguito in $(expr $ENDTIME - $STARTTIME) secondi."
+echo

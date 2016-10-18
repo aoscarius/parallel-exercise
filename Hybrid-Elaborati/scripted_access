@@ -1,0 +1,76 @@
+#!/bin/bash
+
+user=MYLOGIN
+
+allfolders=$(ls -d */ | sed 's/\///')
+folders=""
+
+if [[ -e executed ]]; then
+	for folder in $allfolders; do 
+		if [[ -z $(cat executed | grep $folder) ]]; then
+			folders="$folders $folder"
+		fi
+	done
+else
+	touch executed
+	for folder in $allfolders; do 
+		folders="$folders $folder"
+	done
+fi
+
+echo "Creazione folder structure..."
+ssh -T $user@ssh-domain.com << EOF
+for f in $folders; do
+	mkdir \$f
+done
+EOF
+echo
+
+echo "Copia dei file di progetto..."
+for folder in $folders; do
+	scp ./$folder/*.c $user@ssh-domain.com:$folder
+	scp ./$folder/*.pbs $user@ssh-domain.com:$folder
+done
+echo
+
+echo "Esecuzione script ssh..."
+ssh -T $user@ssh-domain.com << EOF
+echo "Inizio fase di testing."
+echo
+TSTARTTIME=\$(date +%s)
+for f in $folders; do
+	cd \$f
+	qsub "\$f"_test.pbs
+	echo "Test su \$f in esecuzione, attendere..."
+	STARTTIME=\$(date +%s)
+	while ! [[ -z \$(qstat | grep \$f) ]]; do wait;	done
+	ENDTIME=\$(date +%s)
+	echo "Test eseguito in \$(expr \$ENDTIME - \$STARTTIME) secondi."
+	echo
+	cd ..
+done
+TENDTIME=\$(date +%s)
+echo "Testing totale eseguito in \$(expr \$TENDTIME - \$TSTARTTIME) secondi."
+EOF
+echo 
+
+echo "Recupero ed elaborazione risultati..."
+for folder in $folders; do
+	scp $user@ssh-domain.com:$folder/*.err ./$folder/
+	scp $user@ssh-domain.com:$folder/*.out ./$folder/
+	cd $folder
+		./extract_plotdata
+	cd ..
+	echo "$folder" >> executed
+done
+echo
+
+echo "Esecuzione script ssh di pulizia..."
+ssh -T $user@ssh-domain.com << EOF
+rm -rf *
+history -c
+EOF
+echo
+
+echo "Script completato con successo!"
+

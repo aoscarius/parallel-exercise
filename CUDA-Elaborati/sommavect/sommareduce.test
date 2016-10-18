@@ -1,0 +1,42 @@
+#!/bin/bash
+
+#/*******************************************
+#* Author: Oscar Castello
+#********************************************/
+
+##########################################
+#                                        #
+#   Auxiliary bash script variable       #
+#                                        #
+##########################################
+CURFNAME=sommareduce
+
+N=(1000 5000 10000 100000 500000 1000000)
+#N=(1024 4096 16384 65536)
+THREAD=(32 64 128 256 512 1024)
+
+##########################################
+#                                        #
+#   Output some useful job information.  #
+#                                        #
+##########################################
+
+if [[ -e $CURFNAME ]]; then rm $CURFNAME; fi
+if [[ -e t_$CURFNAME.err ]]; then rm t_$CURFNAME.err; fi
+if [[ -e t_$CURFNAME.out ]]; then rm t_$CURFNAME.out; fi
+
+echo "Eseguo il test di efficienza sull'algoritmo: $CURFNAME.cu" 
+
+STARTTIME=$(date +%s)
+for THREADi in ${THREAD[@]}
+do
+	/usr/local/cuda/bin/nvcc -o $CURFNAME -D BLOCK_SIZE=$THREADi -D TIMETEST $CURFNAME.cu &>> t_$CURFNAME.err
+	for Ni in ${N[@]}
+	do
+		./$CURFNAME $Ni &>> t_$CURFNAME.out
+	done
+done
+ENDTIME=$(date +%s)
+
+echo "Testing eseguito in $(expr $ENDTIME - $STARTTIME) secondi."
+echo

@@ -1,0 +1,49 @@
+#!/bin/bash
+
+#/*******************************************
+#* Author: Oscar Castello
+#********************************************/
+
+##########################################
+#                                        #
+#   Auxiliary bash script variable       #
+#                                        #
+##########################################
+CURFNAME=prodrighevettore
+
+N=(1000 2000 4000 6000 8000 10000)
+M=(500 1000 2000 3000 4000 5000)
+
+#Nodes: 1 1 1 1 1 2 4
+ PROCS=(1 2 4 6 8 2 4)
+   PPN=(1 2 4 6 8 1 1)
+THREAD=(1 1 1 1 1 8 8)
+
+##########################################
+#                                        #
+#   Output some useful job information.  #
+#                                        #
+##########################################
+
+if [[ -e $CURFNAME ]]; then rm $CURFNAME; fi
+if [[ -e t_$CURFNAME.err ]]; then rm t_$CURFNAME.err; fi
+if [[ -e t_$CURFNAME.out ]]; then rm t_$CURFNAME.out; fi
+
+export PSC_OMP_AFFINITY=TRUE
+
+echo "Eseguo il test di efficienza sull'algoritmo: $CURFNAME.c" 
+
+STARTTIME=$(date +%s)
+for (( i=0; i<${#N[@]}; i++ ))
+do
+	mpicc -fopenmp -lgomp -o $CURFNAME -D N=${N[i]} -D M=${M[i]} -D TIMETEST $CURFNAME.c &>> t_$CURFNAME.err
+	for (( j=0; j<${#PROCS[@]}; j++ ))
+	do
+		export OMP_NUM_THREADS=${THREAD[j]}
+		mpiexec -n ${PROCS[j]} -ppn ${PPN[j]} ./$CURFNAME &>> t_$CURFNAME.out
+	done
+done
+ENDTIME=$(date +%s)
+
+echo "Testing eseguito in $(expr $ENDTIME - $STARTTIME) secondi."
+echo
